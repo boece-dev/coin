@@ -11,7 +11,8 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   }
-  canvas { display: block; touch-action: none; cursor: grab; }
+  canvas { display: block; touch-action: none; cursor: grab; opacity: 0; transition: opacity .55s ease-out; }
+  canvas.show { opacity: 1; }
   canvas.drag { cursor: grabbing; }
   .btns {
     position: fixed; bottom: 28px; left: 0; right: 0;
@@ -26,7 +27,7 @@
   .btns button.on { background: #222; color: #fff; border-color: #222; }
   #loader {
     position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    transition: opacity .5s; pointer-events: none;
+    transition: opacity .4s ease; pointer-events: none;
   }
   #bar { width: 140px; height: 2px; background: #eee; overflow: hidden; border-radius: 2px; }
   #bar i { display: block; height: 100%; width: 0; background: #222; transition: width .2s; }
@@ -86,10 +87,16 @@ scene.add(coin);
 
 const bar = document.querySelector('#bar i');
 const loader = document.getElementById('loader');
-new GLTFLoader().load('coin.glb', (gltf) => {
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+new GLTFLoader().load('coin.glb', async (gltf) => {
   coin.add(gltf.scene);
-  loader.style.opacity = 0;
-  setTimeout(() => loader.remove(), 600);
+  renderer.compile(scene, camera);
+  bar.style.width = '100%';
+  await wait(350);                 // let the bar finish
+  loader.style.opacity = 0;        // fade the bar out
+  await wait(400);
+  loader.remove();
+  canvas.classList.add('show');    // quick fade-in of the coin
 }, (e) => { if (e.total) bar.style.width = (100 * e.loaded / e.total).toFixed(0) + '%'; });
 
 // ---- free rotation in every direction (drag), with inertia ----
