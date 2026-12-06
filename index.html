@@ -4,43 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>$DURIF · Aperçu de la pièce</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
+<title>Aperçu de la pièce</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #04070f; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
   body {
-    background: radial-gradient(circle at 50% 42%, #1d2f5e 0%, #0c1530 55%, #04070f 100%);
-    font-family: 'Cinzel', Georgia, serif; color: #f3d48a;
-    -webkit-user-select: none; user-select: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   }
   canvas { display: block; touch-action: none; cursor: grab; }
-  canvas:active { cursor: grabbing; }
-  header {
-    position: fixed; top: 0; left: 0; right: 0; text-align: center;
-    padding: 22px 16px 0; pointer-events: none;
+  canvas.drag { cursor: grabbing; }
+  .btns {
+    position: fixed; bottom: 28px; left: 0; right: 0;
+    display: flex; justify-content: center; gap: 8px;
   }
-  h1 { margin: 0; font-size: clamp(22px, 4vw, 34px); font-weight: 700; letter-spacing: .18em; }
-  .sub { margin-top: 6px; font-size: clamp(11px, 1.6vw, 13px); letter-spacing: .3em; color: #b89a5a; }
-  .hint {
-    position: fixed; bottom: 22px; left: 0; right: 0; text-align: center;
-    font-family: Georgia, serif; font-size: 13px; color: #8d9bc0; letter-spacing: .05em;
-    pointer-events: none; transition: opacity .6s;
-  }
-  .btns { position: fixed; bottom: 52px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; }
   .btns button {
-    font-family: 'Cinzel', Georgia, serif; font-size: 12px; letter-spacing: .15em;
-    color: #f3d48a; background: rgba(243, 212, 138, .08);
-    border: 1px solid rgba(243, 212, 138, .35); border-radius: 999px;
-    padding: 8px 16px; cursor: pointer;
+    font: inherit; font-size: 14px; color: #222; background: #fff;
+    border: 1px solid #ddd; border-radius: 8px; padding: 9px 18px; cursor: pointer;
+    transition: background .15s, border-color .15s;
   }
-  .btns button:hover { background: rgba(243, 212, 138, .16); }
+  .btns button:hover { background: #f5f5f5; border-color: #ccc; }
+  .btns button.on { background: #222; color: #fff; border-color: #222; }
   #loader {
-    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; font-size: 13px; letter-spacing: .25em; transition: opacity .6s;
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    transition: opacity .5s; pointer-events: none;
   }
-  #bar { width: 180px; height: 2px; background: rgba(243, 212, 138, .15); overflow: hidden; }
-  #bar i { display: block; height: 100%; width: 0; background: #f3d48a; transition: width .2s; }
+  #bar { width: 140px; height: 2px; background: #eee; overflow: hidden; border-radius: 2px; }
+  #bar i { display: block; height: 100%; width: 0; background: #222; transition: width .2s; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -50,106 +39,123 @@
 </script>
 </head>
 <body>
-<header>
-  <h1>$DURIF</h1>
-  <div class="sub">APERÇU DE LA PIÈCE</div>
-</header>
-
-<div id="loader"><div>CHARGEMENT</div><div id="bar"><i></i></div></div>
+<div id="loader"><div id="bar"><i></i></div></div>
 
 <div class="btns">
-  <button id="face">FACE</button>
-  <button id="revers">REVERS</button>
-  <button id="spin">ROTATION</button>
+  <button id="face">Face</button>
+  <button id="revers">Revers</button>
+  <button id="spin">Rotation</button>
 </div>
-<div class="hint" id="hint">Faites glisser pour tourner la pièce · pincez ou molette pour zoomer</div>
 
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0xffffff, 1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
+const canvas = renderer.domElement;
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.75;
-
-const key = new THREE.DirectionalLight(0xfff1d6, 3.2);
+const key = new THREE.DirectionalLight(0xfff1d6, 3.0);
 key.position.set(-2.5, 3, 4);
-const rim = new THREE.DirectionalLight(0x9fb8ff, 1.2);
-rim.position.set(3, -1, -2);
-const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.add(key, rim);           // lights follow the camera so the coin always looks lit
-scene.add(camera);
+const fill = new THREE.DirectionalLight(0xffffff, 0.8);
+fill.position.set(3, -1, 2);
+scene.add(key, fill);
 
-function fitDistance() {
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
+function place() {
   const a = camera.aspect;
-  const base = 5.0;
-  return a < 1 ? base / Math.max(a, 0.55) : base;
+  const d = 6.4;                       // coin size on screen
+  camera.position.set(0, 0, a < 1 ? d / Math.max(a, 0.5) * 0.8 : d);
+  camera.lookAt(0, 0, 0);
 }
-camera.position.set(0, 0, fitDistance());
+place();
 
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.08;
-controls.enablePan = false;
-controls.minDistance = 2.4;
-controls.maxDistance = 9;
-controls.rotateSpeed = 0.8;
-controls.autoRotate = true;
-controls.autoRotateSpeed = 2.2;
-
-const hint = document.getElementById('hint');
-controls.addEventListener('start', () => { controls.autoRotate = false; hint.style.opacity = 0; });
+const coin = new THREE.Group();
+scene.add(coin);
 
 const bar = document.querySelector('#bar i');
 const loader = document.getElementById('loader');
 new GLTFLoader().load('coin.glb', (gltf) => {
-  scene.add(gltf.scene);
+  coin.add(gltf.scene);
   loader.style.opacity = 0;
-  setTimeout(() => loader.remove(), 700);
-}, (e) => {
-  if (e.total) bar.style.width = (100 * e.loaded / e.total).toFixed(0) + '%';
-}, (err) => {
-  loader.firstElementChild.textContent = 'ERREUR DE CHARGEMENT';
-  console.error(err);
-});
+  setTimeout(() => loader.remove(), 600);
+}, (e) => { if (e.total) bar.style.width = (100 * e.loaded / e.total).toFixed(0) + '%'; });
 
-// smooth camera moves for the buttons
-let anim = null;
-function goTo(theta) {
-  controls.autoRotate = false;
-  const r = camera.position.length();
-  const start = new THREE.Spherical().setFromVector3(camera.position);
-  let d = theta - start.theta;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  anim = { t: 0, start, d, r, phi0: start.phi };
+// ---- free rotation in every direction (drag), with inertia ----
+const SLOW = 0.5;        // idle spin, rad/s
+const FAST = 4.2;        // "Rotation" button, rad/s
+let mode = 'idle';       // idle | fast | none
+let vel = new THREE.Vector2(0, 0);   // angular velocity from dragging (rad/s around X,Y)
+let dragging = false, last = null, lastT = 0;
+let target = null;       // quaternion to animate towards (Face / Revers)
+const spinBtn = document.getElementById('spin');
+
+function rotateBy(ax, ay) {
+  const qx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ax);
+  const qy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ay);
+  coin.quaternion.premultiply(qy).premultiply(qx);
 }
-document.getElementById('face').onclick = () => goTo(0);
-document.getElementById('revers').onclick = () => goTo(Math.PI);
-document.getElementById('spin').onclick = () => { anim = null; controls.autoRotate = !controls.autoRotate; };
+
+canvas.addEventListener('pointerdown', (e) => {
+  dragging = true; last = { x: e.clientX, y: e.clientY }; lastT = performance.now();
+  vel.set(0, 0); target = null;
+  if (mode !== 'none') { mode = 'none'; spinBtn.classList.remove('on'); }
+  canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag');
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const now = performance.now();
+  const dx = e.clientX - last.x, dy = e.clientY - last.y;
+  const k = 4.5 / Math.min(innerWidth, innerHeight);
+  rotateBy(dy * k, dx * k);
+  const dt = Math.max((now - lastT) / 1000, 1 / 240);
+  vel.set(dy * k / dt, dx * k / dt);
+  last = { x: e.clientX, y: e.clientY }; lastT = now;
+});
+const end = (e) => {
+  if (!dragging) return;
+  dragging = false; canvas.classList.remove('drag');
+  if (performance.now() - lastT > 80) vel.set(0, 0);
+};
+canvas.addEventListener('pointerup', end);
+canvas.addEventListener('pointercancel', end);
+
+// ---- buttons ----
+function goTo(q) { mode = 'none'; spinBtn.classList.remove('on'); vel.set(0, 0); target = q; }
+document.getElementById('face').onclick = () => goTo(new THREE.Quaternion());
+document.getElementById('revers').onclick = () =>
+  goTo(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
+spinBtn.onclick = () => {
+  target = null; vel.set(0, 0);
+  if (mode === 'fast') { mode = 'none'; spinBtn.classList.remove('on'); }
+  else { mode = 'fast'; spinBtn.classList.add('on'); }
+};
 
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
-  const dt = clock.getDelta();
-  if (anim) {
-    anim.t = Math.min(1, anim.t + dt / 0.9);
-    const e = anim.t < 0.5 ? 4 * anim.t ** 3 : 1 - Math.pow(-2 * anim.t + 2, 3) / 2;
-    const s = new THREE.Spherical(anim.r, anim.phi0 + (Math.PI / 2 - anim.phi0) * e, anim.start.theta + anim.d * e);
-    camera.position.setFromSpherical(s);
-    camera.lookAt(0, 0, 0);
-    if (anim.t >= 1) anim = null;
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (target) {
+    coin.quaternion.slerp(target, 1 - Math.pow(0.0015, dt));
+    if (coin.quaternion.angleTo(target) < 0.001) { coin.quaternion.copy(target); target = null; }
+  } else if (!dragging) {
+    if (mode === 'idle') rotateBy(0, SLOW * dt);
+    else if (mode === 'fast') rotateBy(0, FAST * dt);
+    if (vel.lengthSq() > 1e-6) {
+      rotateBy(vel.x * dt, vel.y * dt);
+      vel.multiplyScalar(Math.pow(0.04, dt));   // inertia decay
+    }
   }
-  controls.update();
   renderer.render(scene, camera);
 });
 
@@ -157,6 +163,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  place();
 });
 </script>
 </body>
